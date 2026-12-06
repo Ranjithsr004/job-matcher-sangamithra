@@ -1,0 +1,36 @@
+[
+  {
+    "id": "fixture-sap-001",
+    "company": "Example Enterprise Services",
+    "title": "SAP C4C / Business ByDesign Support Engineer",
+    "jobLocation": "Coimbatore, Tamil Nadu, India",
+    "location": "Coimbatore, Tamil Nadu, India",
+    "description": "We are hiring an SAP Support Engineer with 2-3 years of experience in SAP Cloud for Customer (SAP C4C) and SAP Business ByDesign. Responsibilities include production support, incident management, ServiceNow ticket lifecycle, root-cause analysis, critical incident escalation, application health checks, SLA compliance, SAP backend troubleshooting and stakeholder communication. Foundational SAP ABAP debugging knowledge is preferred. Hybrid work model.",
+    "datePosted": "2026-12-05T04:30:00.000Z",
+    "validThrough": "2027-01-04T04:30:00.000Z",
+    "employmentType": "FULL_TIME",
+    "experienceMonths": 24,
+    "salary": null,
+    "companyLinkedIn": "https://www.linkedin.com/company/example-enterprise-services",
+    "apply": "Yes",
+    "link": "https://in.linkedin.com/jobs/view/sap-c4c-business-byd-support-engineer-1000000001",
+    "source": "Fixture"
+  },
+  {
+    "id": "fixture-sap-002",
+    "company": "Sample Business Systems",
+    "title": "SAP Application Support Analyst",
+    "jobLocation": "Bengaluru, Karnataka, India",
+    "location": "Bengaluru, Karnataka, India",
+    "description": "Looking for an SAP Application Support Analyst with 2+ years of experience in SAP ERP production support, incident and problem management, ServiceNow, ITIL, queue management, SLA tracking, defect resolution and cross-functional stakeholder communication. Experience with SAP ABAP technical analysis, Data Dictionary, internal tables, enhancements and SAP Logon is valuable. Work mode: hybrid.",
+    "datePosted": "2026-12-04T18:00:00.000Z",
+    "validThrough": "2027-01-03T18:00:00.000Z",
+    "employmentType": "FULL_TIME",
+    "experienceMonths": 24,
+    "salary": null,
+    "companyLinkedIn": "https://www.linkedin.com/company/sample-business-systems",
+    "apply": "No",
+    "link": "https://in.linkedin.com/jobs/view/sap-application-support-analyst-1000000002",
+    "source": "Fixture"
+  }
+]

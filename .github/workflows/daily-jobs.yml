@@ -1,0 +1,85 @@
+name: Daily SAP support job matcher
+
+on:
+  schedule:
+    # 12:30 UTC = 18:00 IST
+    - cron: '30 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-sap-support-job-matcher
+  cancel-in-progress: false
+
+jobs:
+  match:
+    # Default: GitHub-hosted Ubuntu runner. Fetches LinkedIn's public guest API
+    # directly and discovers more postings through an Apify Google web search.
+    # If direct LinkedIn is rate-limited, the Apify LinkedIn scraper takes over.
+    # Set RUNNER_LABELS to a self-hosted runner if you prefer your home IP.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check secrets
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          missing=0
+          for name in TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          if [ -z "$APIFY_TOKEN" ]; then
+            echo "::warning::APIFY_TOKEN is not set; only direct LinkedIn will run and the Excel may contain just 1-2 jobs"
+          fi
+          exit $missing
+
+      - name: Fetch, score and write Excel
+        env:
+          # both = direct LinkedIn + Apify LinkedIn + Apify web search
+          # linkedin = direct LinkedIn (Apify LinkedIn added when it returns < 5 jobs)
+          # web = Apify Google web search only
+          # apify = Apify LinkedIn scraper + Apify web search
+          JOB_SOURCE: ${{ vars.JOB_SOURCE || 'both' }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: npm start
+
+      - name: Persist job history and seen IDs
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data
+          if git diff --staged --quiet; then
+            echo "No state changes"
+          else
+            git commit -m "chore: update job matches $(date -u +%F)"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+      - name: Send Excel to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node telegram.js
+
