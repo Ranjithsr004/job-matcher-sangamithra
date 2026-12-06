@@ -468,6 +468,7 @@ async function fetchDetail(card) {
 
 const SKILLS = [
   ['SAP', /\bsap\b/i, 2],
+  ['SAP Basics', /sap\s+(?:basic|basics|fundamentals)/i, 1],
   ['SAP C4C', /\bsap\s*c4c\b|\bc4c\b|cloud\s+for\s+customer/i, 3],
   ['SAP Business ByDesign', /business\s+by\s*design|\bbyd\b|\bsap\s*byd\b/i, 3],
   ['SAP ABAP', /\babap\b/i, 3],
