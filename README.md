@@ -1,7 +1,7 @@
 # Daily SAP Support Job Matcher
 
 Fetches SAP support, SAP C4C, SAP Business ByDesign, SAP ABAP and
-application-support jobs posted in the last 48 hours, scores them against
+application-support jobs posted in the last 48 hours, scores themm against
 `profile.json` (70% skills, 15% experience, 10% location, 5% education), appends
 new rows to `data/jobs.xlsx`, and sends the workbook to Telegram every day at
 6 PM IST.
