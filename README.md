@@ -177,11 +177,18 @@ A runner on your home PC is useful when LinkedIn blocks GitHub's cloud IPs.
 
    | Variable | Value |
    |---|---|
-   | `RUNNER_LABELS` | `["self-hosted","Windows","X64"]` |
    | `JOB_SOURCE` | `both` |
 
-The workflow uses `runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}`,
-so removing `RUNNER_LABELS` switches it back to the GitHub-hosted runner.
+   Do **not** add `RUNNER_LABELS` unless you accept that the 6 PM run waits for
+   your PC to come online.
+
+The workflow uses `runs-on: ubuntu-latest`, so the 6 PM IST schedule starts
+without needing this PC. If you want to use a self-hosted runner instead, edit
+`.github/workflows/daily-jobs.yml` and replace `ubuntu-latest` with
+`["self-hosted","Windows","X64"]`, then keep that PC online at 6 PM IST.
+
+If the PC is off at 6 PM, a self-hosted job stays queued and starts when the
+runner comes online — which is why scheduled runs can appear in the morning.
 
 ## 6. Configure
 
