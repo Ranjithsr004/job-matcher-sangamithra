@@ -32,7 +32,12 @@ The run has a hard wall-clock budget:
   Telegram.
 - Each LinkedIn request uses a short timeout (15 s) and only 2 tries for job
   detail pages, so a hanging request cannot eat minutes.
-- Per-run caps: `maxDetailsPerRun` 30, `linkedinPagesPerQuery` 1,
+- Job details are read through LinkedIn's guest `jobPosting` API, because
+  `/jobs/view/...` returns HTTP 999 to guest requests.
+- A job must mention a real SAP term (`SAP`, `ABAP`, `C4C`, `Business ByDesign`,
+  `ByD`) and stay within 2 years of the profile experience; generic support
+  roles without SAP are skipped.
+- Per-run caps: `maxDetailsPerRun` 40, `linkedinPagesPerQuery` 1,
   `apify.maxItems` 40, `apify.webMaxPagesPerQuery` 1, `apify.timeoutMs` 5 min.
 - The workflow gives the fetch step 28 minutes and the whole job 40 minutes, so
   it finishes and persists state even if something stalls.
@@ -197,9 +202,10 @@ so removing `RUNNER_LABELS` switches it back to the GitHub-hosted runner.
 - `apify.webMaxPagesPerQuery` — Google result pages per query (default 1)
 - `apify.timeoutMs` — max wait for one Apify actor run (default 5 min)
 - `apify.minDirectJobsBeforeApify` — in `linkedin` mode, add the Apify LinkedIn scraper when direct LinkedIn returns fewer than this (default 5)
-- `maxDetailsPerRun` — cap on job pages opened per run (default 30)
+- `maxDetailsPerRun` — cap on job pages opened per run (default 40)
 - `postedWithinHours` — 48
 - `maxExperienceYears` — skip roles asking for more than this
+- `experienceToleranceYears` — allow at most this many years above the profile (default 2)
 - `minMatchScore` — skip low-quality rows (default 50)
 - `concurrency` / `requestDelayMs` — lower these if you see HTTP 429
 

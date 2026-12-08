@@ -32,7 +32,7 @@
       "\"SAP C4C\" Coimbatore job -site:indeed.com -site:naukri.com"
     ]
   },
-  "maxDetailsPerRun": 30,
+  "maxDetailsPerRun": 40,
   "linkedinPagesPerQuery": 1,
   "remoteSearch": true,
   "remoteLocation": "India",
@@ -46,11 +46,15 @@
     "Application Support Analyst"
   ],
   "locations": [
+    "Chennai, Tamil Nadu, India",
+    "Coimbatore, Tamil Nadu, India",
+    "Madurai, Tamil Nadu, India",
     "Tamil Nadu, India",
     "Bengaluru, Karnataka, India"
   ],
   "postedWithinHours": 48,
   "maxExperienceYears": 5,
+  "experienceToleranceYears": 2,
   "minMatchScore": 50,
   "concurrency": 1,
   "requestDelayMs": 1200,
