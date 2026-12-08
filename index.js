@@ -45,6 +45,32 @@ const NOW = new Date();
 const PROFILE_SKILLS = new Set(profile.skills);
 const CANDIDATE_YEARS = Number(profile.yearsExperience) || 0;
 
+// Hard wall-clock budget for the whole fetch phase. GitHub Actions cancels a
+// job after its timeout, which loses all progress; stopping early lets the run
+// still write the Excel, save seen IDs and send Telegram.
+const RUN_BUDGET_MINUTES = Math.max(
+  1,
+  Number(process.env.RUN_BUDGET_MINUTES || config.runBudgetMinutes || 20),
+);
+const RUN_DEADLINE = NOW.getTime() + RUN_BUDGET_MINUTES * 60000;
+let budgetWarned = false;
+
+function timeLeftMs() {
+  return Math.max(0, RUN_DEADLINE - Date.now());
+}
+
+function outOfTime(stage) {
+  if (Date.now() < RUN_DEADLINE) return false;
+  if (!budgetWarned) {
+    budgetWarned = true;
+    log(
+      `Run budget (${RUN_BUDGET_MINUTES} min) reached${stage ? ` during ${stage}` : ''}; ` +
+        'stopping new work so the run can finish and save state.',
+    );
+  }
+  return true;
+}
+
 // Accept both the old string form and the new list form.
 const PREFERRED_LOCATIONS = (
   Array.isArray(profile.preferredLocation)
@@ -178,6 +204,7 @@ const USER_AGENTS = [
 
 async function fetchText(url, { tries = 3, referer = 'https://www.linkedin.com/jobs/' } = {}) {
   for (let attempt = 0; attempt < tries; attempt++) {
+    if (outOfTime('LinkedIn requests')) return null;
     try {
       const response = await fetch(url, {
         headers: {
@@ -186,7 +213,7 @@ async function fetchText(url, { tries = 3, referer = 'https://www.linkedin.com/j
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           referer,
         },
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(Math.max(4000, Math.min(15000, timeLeftMs()))),
       });
 
       if (response.status === 429 || response.status === 999 || response.status >= 500) {
@@ -212,6 +239,7 @@ async function fetchText(url, { tries = 3, referer = 'https://www.linkedin.com/j
 
 async function fetchJson(url, { tries = 3, referer = '' } = {}) {
   for (let attempt = 0; attempt < tries; attempt++) {
+    if (outOfTime('JSON requests')) return null;
     try {
       const headers = {
         accept: 'application/json',
@@ -221,7 +249,7 @@ async function fetchJson(url, { tries = 3, referer = '' } = {}) {
 
       const response = await fetch(url, {
         headers,
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(Math.max(4000, Math.min(15000, timeLeftMs()))),
       });
 
       if (response.status === 429 || response.status >= 500) {
@@ -303,6 +331,7 @@ async function searchAll() {
   outer: for (const role of config.roles) {
     for (const query of queries) {
       for (let page = 0; page < pagesPerQuery; page++) {
+        if (outOfTime('LinkedIn search')) break outer;
         // The guest endpoint returns 10 cards per request and is far less
         // aggressively throttled than the public /jobs/search HTML page.
         const url =
@@ -392,6 +421,7 @@ async function fetchGreenhouseDetail(card) {
   const [, board, jobId] = match;
   const data = await fetchJson(
     `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs/${encodeURIComponent(jobId)}?questions=false`,
+    { tries: 2 },
   );
   if (!data || !data.title) return null;
 
@@ -414,12 +444,13 @@ async function fetchGreenhouseDetail(card) {
 }
 
 async function fetchDetail(card) {
+  if (outOfTime('job detail fetch')) return null;
   if (/greenhouse\.io\/[^/]+\/jobs\/\d+/i.test(card.link)) {
     const greenhouse = await fetchGreenhouseDetail(card);
     if (greenhouse) return greenhouse;
   }
 
-  const html = await fetchText(card.link);
+  const html = await fetchText(card.link, { tries: 2 });
   if (!html) return null;
 
   const posting = extractJobPosting(html);
@@ -1143,6 +1174,7 @@ async function mapPool(items, worker, limit) {
 
   async function run() {
     while (index < items.length) {
+      if (outOfTime('job detail fetch')) break;
       const current = index++;
       results[current] = await worker(items[current], current);
     }
@@ -1223,6 +1255,8 @@ async function runApifyActor(actorId, input) {
     return [];
   }
 
+  if (outOfTime(`Apify actor ${actorId}`)) return [];
+
   // The API expects `username~actor-name`; the Store uses `username/actor-name`.
   const actorPath = actorId.includes('~') ? actorId : actorId.replace('/', '~');
   const maxCharge = Number(config.apify && config.apify.maxChargeUsdPerRun) || 1.5;
@@ -1235,7 +1269,10 @@ async function runApifyActor(actorId, input) {
   const datasetId = run.defaultDatasetId;
   log(`Apify ${actorId} started (run ${runId})`);
 
-  const timeoutMs = Number(config.apify && config.apify.timeoutMs) || 900000;
+  const timeoutMs = Math.min(
+    Number(config.apify && config.apify.timeoutMs) || 300000,
+    Math.max(45000, timeLeftMs()),
+  );
   const pollMs = Number(config.apify && config.apify.pollMs) || 5000;
   const deadline = Date.now() + timeoutMs;
   let status = run.status;
@@ -1523,15 +1560,17 @@ async function main() {
     details = (await searchLinkedInApify(seen)).concat(await searchWebApify(seen));
   } else {
     details = await searchLinkedIn(seen);
-    if (apifyReady) {
+    if (apifyReady && !outOfTime('Apify sources')) {
       // Always add Apify results. Direct LinkedIn is often throttled after a
       // handful of pages, so relying on it alone produces very few rows.
       log(
         `Direct LinkedIn returned ${details.length} job(s); adding Apify LinkedIn + web search`,
       );
       details = details.concat(await searchLinkedInApify(seen));
-      details = details.concat(await searchWebApify(seen));
-    } else {
+      if (!outOfTime('Apify web search')) {
+        details = details.concat(await searchWebApify(seen));
+      }
+    } else if (!apifyReady) {
       log('APIFY_TOKEN is not set; using direct LinkedIn only (expect very few rows)');
     }
   }
